@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>인건비 산출 내역서</title>
+<style>
+    /* 1. 화면용 스타일 */
+    body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background-color: #f0f2f5; padding: 20px; color: #333; }
+    .container { max-width: 950px; margin: 0 auto; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    
+    h1 { text-align: center; color: #2c3e50; margin-bottom: 5px; font-size: 32px; letter-spacing: -1px; }
+    .subtitle { text-align: center; color: #666; font-size: 14px; margin-bottom: 30px; font-weight: 500; }
+    
+    /* 설정박스 */
+    .settings-box { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #e9ecef; }
+    .settings-header { font-weight: bold; margin-bottom: 15px; border-bottom: 2px solid #ddd; padding-bottom: 5px; color: #495057; }
+    
+    .input-row { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 10px; }
+    .input-group { display: flex; flex-direction: column; }
+    .input-group label { font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #555; }
+    .input-group input { padding: 8px; width: 130px; border: 1px solid #ccc; border-radius: 4px; text-align: right; }
+    
+    /* 인원 입력 테이블 */
+    .input-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    .input-table th { background: #eef2f7; padding: 10px; border: 1px solid #dee2e6; text-align: center; }
+    .input-table td { padding: 10px; border: 1px solid #dee2e6; text-align: center; }
+    .input-table input { width: 60px; text-align: center; padding: 5px; }
+
+    /* 버튼 그룹 */
+    .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+    .btn-calc { flex: 2; padding: 15px; background: #007bff; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .btn-calc:hover { background: #0056b3; }
+    .btn-print { flex: 1; padding: 15px; background: #6c757d; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .btn-print:hover { background: #5a6268; }
+
+    /* 결과 영역 */
+    #resultArea { display: none; margin-top: 30px; border-top: 2px dashed #ccc; padding-top: 30px; }
+    .result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .result-table th, .result-table td { border: 1px solid #ddd; padding: 10px; text-align: right; }
+    .result-table th { background-color: #343a40; color: white; text-align: center; }
+    
+    /* 합계 행 스타일 */
+    .result-table tr.total-row td { background-color: #fff3cd; font-weight: bold; border-top: 2px solid #ffc107; color: #333; }
+    .result-table tr.total-row td:first-child { text-align: center; }
+    
+    .warning-text { color: red; font-size: 12px; font-weight: bold; display: none; margin-top: 5px; }
+
+    /* 2. 인쇄용 스타일 (84% 적용) */
+    @media print {
+        body { 
+            zoom: 84%; 
+            background: white; padding: 0; margin: 0; 
+        }
+        .container { box-shadow: none; border: none; width: 100%; padding: 0; margin: 0; max-width: none; }
+        
+        .btn-group, .input-table-wrapper { display: none !important; }
+        
+        .settings-box { display: block !important; border: 1px solid #000; background: none; padding: 15px; margin-bottom: 20px; }
+        .settings-header { color: #000; border-bottom: 1px solid #000; }
+        
+        .input-group input { border: none; text-align: right; font-weight: bold; width: auto; padding: 0; font-size: 14px; }
+        .input-group label { color: #000; }
+        
+        #resultArea { display: block !important; margin-top: 0; padding-top: 0; border: none; }
+        
+        .result-table th { background-color: #eee !important; color: #000 !important; border: 1px solid #000; }
+        .result-table td { border: 1px solid #000; }
+        .result-table tr.total-row td { background-color: #eee !important; border-top: 2px solid #000; }
+        
+        .result-table th[style*="background"], .result-table td[style*="background"] { background: none !important; }
+
+        .print-footer { display: block !important; text-align: center; font-size: 12px; margin-top: 50px; color: #000; }
+    }
+    .print-footer { display: none; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>인건비 산출 내역서</h1>
+    <p class="subtitle">by 서울노원북부지역자활센터 이정훈</p>
+
+    <div class="settings-box">
+        <div class="settings-header">⚙️ 산출 기초 설정 (2026년 기준)</div>
+        <div class="input-row">
+            <div class="input-group">
+                <label>최저 시급 (원)</label>
+                <input type="number" id="wage" value="10320">
+                <span id="wageWarning" class="warning-text">⚠️ 금액 확인 필요</span>
+            </div>
+            <div class="input-group">
+                <label>국민연금 (%)</label>
+                <input type="number" id="ratePension" value="4.75">
+            </div>
+            <div class="input-group">
+                <label>건강보험 (%)</label>
+                <input type="number" id="rateHealth" value="3.595">
+            </div>
+            <div class="input-group">
+                <label style="color:#0056b3;">장기요양 (건보료의 %)</label>
+                <input type="number" id="rateCare" value="13.14">
+            </div>
+            <div class="input-group">
+                <label>고용보험 (%)</label>
+                <input type="number" id="rateEmp" value="1.15">
+            </div>
+            <div class="input-group">
+                <label>산재보험 (%)</label>
+                <input type="number" id="rateInd" value="0.66">
+            </div>
+        </div>
+    </div>
+
+    <div class="input-table-wrapper">
+        <h3 style="font-size:16px; margin-bottom:10px;">👥 근로자 수 입력</h3>
+        <table class="input-table">
+            <thead>
+                <tr>
+                    <th>구분</th>
+                    <th>8시간 (209h)</th>
+                    <th>6시간 (157h)</th>
+                    <th>4시간 (105h)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>인원 수</strong></td>
+                    <td><input type="number" id="count8" value="0" min="0"> 명</td>
+                    <td><input type="number" id="count6" value="0" min="0"> 명</td>
+                    <td><input type="number" id="count4" value="0" min="0"> 명</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-calc" onclick="calculate()">📊 계산하기</button>
+        <button class="btn-print" onclick="printPage()">🖨️ 인쇄하기 (84%)</button>
+    </div>
+
+    <div id="resultArea">
+        <h3 style="font-size:16px; margin: 20px 0 10px 0;">📊 상세 산출 내역</h3>
+        <table class="result-table">
+            <thead>
+                <tr>
+                    <th style="width: 20%;">근무 형태</th>
+                    <th style="width: 15%;">월 급여(세전)<br><span style="font-size:11px; font-weight:normal;">(1인당)</span></th>
+                    <th>4대보험(회사)<br><span style="font-size:11px; font-weight:normal;">(1인당)</span></th>
+                    <th>퇴직연금(1/12)<br><span style="font-size:11px; font-weight:normal;">(1인당)</span></th>
+                    <th style="background:#e3f2fd; color:black;">1인당 월 비용</th>
+                    <th style="background:#fff3cd; color:black;">전체 합계</th>
+                </tr>
+            </thead>
+            <tbody id="resultBody">
+                </tbody>
+        </table>
+        
+        <div class="print-footer">
+            본 문서는 서울노원북부지역자활센터 이정훈 님이 제작한 도구로 산출되었습니다.
+        </div>
+    </div>
+</div>
+
+<script>
+    function floor10(num) { return Math.floor(num / 10) * 10; }
+    function format(num) { return num.toLocaleString(); }
+
+    function calculate() {
+        const wage = parseFloat(document.getElementById('wage').value);
+        
+        if (wage > 30000) {
+            alert("⚠️ 시급이 너무 큽니다. 혹시 월급을 입력하셨나요?");
+            return;
+        }
+
+        const rPension = parseFloat(document.getElementById('ratePension').value) / 100;
+        const rHealth = parseFloat(document.getElementById('rateHealth').value) / 100;
+        const rEmp = parseFloat(document.getElementById('rateEmp').value) / 100;
+        const rInd = parseFloat(document.getElementById('rateInd').value) / 100;
+
+        // [수정] 장기요양보험료율: 입력된 값(13.14)을 백분율로 가져옴
+        // 계산식: 건강보험료 * (13.14 / 100)
+        const rateCarePercent = parseFloat(document.getElementById('rateCare').value) / 100;
+
+        const data = [
+            { name: "8시간", hours: 209, count: document.getElementById('count8').value },
+            { name: "6시간", hours: 157, count: document.getElementById('count6').value },
+            { name: "4시간", hours: 105, count: document.getElementById('count4').value }
+        ];
+
+        let html = "";
+        let hasData = false;
+
+        let grandTotalBudget = 0;
+        let grandTotalSalary = 0;
+        let grandTotalInsurance = 0;
+        let grandTotalSeverance = 0;
+
+        data.forEach(d => {
+            let count = parseInt(d.count) || 0;
+            if (count > 0) {
+                hasData = true;
+                let salary = d.hours * wage;
+                
+                // 1. 건강보험료
+                let h = floor10(salary * rHealth);
+
+                // 2. 장기요양보험료: 건강보험료 * 13.14%
+                let c = floor10(h * rateCarePercent);
+
+                let p = floor10(salary * rPension);
+                let e = floor10(salary * rEmp);
+                let i = floor10(salary * rInd);
+                
+                let insurance = p + h + c + e + i;
+                let sever = floor10(salary / 12);
+                let costPerPerson = salary + insurance + sever;
+                let costTotal = costPerPerson * count;
+                
+                grandTotalSalary += salary * count;
+                grandTotalInsurance += insurance * count;
+                grandTotalSeverance += sever * count;
+                grandTotalBudget += costTotal;
+
+                html += `<tr>
+                    <td style="text-align:center;"><strong>${d.name}</strong> (${count}명)</td>
+                    <td>${format(salary)}</td>
+                    <td>${format(insurance)}</td>
+                    <td>${format(sever)}</td>
+                    <td style="background:#f1f8ff; font-weight:bold;">${format(costPerPerson)}</td>
+                    <td style="background:#fff9e6; font-weight:bold;">${format(costTotal)}</td>
+                </tr>`;
+            }
+        });
+
+        if (!hasData) {
+            alert("인원을 1명 이상 입력해주세요.");
+            return;
+        }
+
+        html += `<tr class="total-row">
+            <td>항목별 총 예산<br><span style="font-size:11px;">(전체 인원 합계)</span></td>
+            <td>${format(grandTotalSalary)}</td>
+            <td>${format(grandTotalInsurance)}</td>
+            <td>${format(grandTotalSeverance)}</td>
+            <td style="text-align:center; color:#888;">-</td>
+            <td style="color:red; font-size:1.1em;">${format(grandTotalBudget)} 원</td>
+        </tr>`;
+
+        document.getElementById('resultBody').innerHTML = html;
+        document.getElementById('resultArea').style.display = 'block';
+    }
+
+    function printPage() {
+        const tbody = document.getElementById('resultBody').innerHTML;
+        if(tbody === "") {
+            alert("먼저 [계산하기] 버튼을 눌러 결과를 확인해주세요.");
+            return;
+        }
+        window.print();
+    }
+</script>
+
+</body>
+</html>
